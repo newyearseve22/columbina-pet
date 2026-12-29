@@ -84,7 +84,7 @@ final class Voice {
     static void history(JSONArray messages,boolean auto)throws Exception{history(messages,auto,false);}
     static void history(JSONArray messages,boolean auto,boolean picture)throws Exception{
         String role="";StringBuilder body=new StringBuilder();
-        try(Cursor c=db.rawQuery(Intimacy.active(picture,auto)?Intimacy.HISTORY:Plus.history(picture),null)){
+        try(Cursor c=db.rawQuery(Intimacy.active(picture,auto)?(ChatTone.ready&&flag("plus_images")?ChatTone.SHARED:Intimacy.HISTORY):Plus.history(picture),null)){
             while(c.moveToNext()){
                 String next=c.getString(0).equals("me")?"user":"assistant";
                 if(role.isEmpty()&&next.equals("assistant"))continue;

@@ -1,5 +1,4 @@
 plugins { id 'com.android.application' version '8.7.3' }
-def releaseInfo = new groovy.json.JsonSlurper().parse(file('../../release.json'))
 android {
     buildFeatures { buildConfig true }
     sourceSets.main.assets.srcDir(layout.buildDirectory.dir('generated/companion/assets'))
@@ -10,8 +9,8 @@ android {
         applicationId 'cn.moon.pet.columbina.plus'
         minSdk 33
         targetSdk 35
-        versionCode 26
-        versionName '1.18-plus.4'
+        versionCode 28
+        versionName '1.18-plus.6'
     }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     buildTypes {

@@ -89,8 +89,8 @@ final class Diagnostics {
                 if(data.has(name))field(name,redact(data.getString(name),key));
             field("自动记忆",flag("learn"));field("附带参考图",body.reference);
             JSONArray sizes=new JSONArray();
-            for(Bitmap image:images)sizes.put(image.getWidth()+" × "+image.getHeight());
-            field("图片尺寸（按顺序）",sizes);field("首次请求字节数",body.size());
+            for(Bitmap image:images)sizes.put(body.compact?Vision.edge(image.getWidth(),image.getHeight())+" × "+Vision.edge(image.getHeight(),image.getWidth())+" JPEG":image.getWidth()+" × "+image.getHeight());
+            field("发送尺寸（按顺序）",sizes);field("首次请求字节数",body.size());
             field("请求体（已隐藏系统提示）",clean(body.json,key));
             field("接口调用",attempts);
         }catch(Exception ignored){field("请求记录","无法解析");}

@@ -8,8 +8,8 @@ $dir="build/offline/$([guid]::NewGuid())"
 New-Item -ItemType Directory -Path $dir|Out-Null
 $cp="$dir/tests$([IO.Path]::PathSeparator)$JsonJar$([IO.Path]::PathSeparator)$AndroidJar"
 function run($exe,[string[]]$params){ & $exe @params; if($LASTEXITCODE){throw "$exe failed: $LASTEXITCODE"} }
-$prod=@('Plus','ChatTone','SearchSettings','NativeSearch','ApiFormat')
-$tests=@('NativeCheck','ToneCheck','Check')
+$prod=@('Plus','ChatTone','SearchSettings','NativeSearch','ApiFormat','Vision')
+$tests=@('NativeCheck','ToneCheck','Check','VisionCheck')
 if(Test-Path "$j/Intimacy.java"){$prod+='Intimacy';$tests+='IntimacyCheck'}
 'package cn.moon.pet; final class BuildConfig {static final String VERSION_NAME="offline";}' | Set-Content "$dir/BuildConfig.java"
 $files=@("$dir/BuildConfig.java")+@($prod|ForEach-Object{"$j/$_.java"})+@($tests|ForEach-Object{"offline/$_.java"})+@('offline/Moon.java')
@@ -19,3 +19,4 @@ run javac @('-encoding','UTF-8','-cp',$cp,'-d',"$dir/mock",'offline/TransportChe
 run java @('-cp',"$dir/mock$([IO.Path]::PathSeparator)$cp",'cn.moon.pet.TransportCheck')
 run javac @('-encoding','UTF-8','-cp',$AndroidJar,'-d',"$dir/card","$j/Persona.java",'offline/CardCheck.java')
 run java @('-cp',"$dir/card$([IO.Path]::PathSeparator)$AndroidJar",'cn.moon.pet.CardCheck')
+run python @('offline/vision_db.py',$cp)

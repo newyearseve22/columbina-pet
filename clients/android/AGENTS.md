@@ -5,3 +5,5 @@ Keep production code in app/src/main, offline doubles in offline. Run the offlin
 Use feature/plus-core for the common Android changes and feature/intimacy for the optional text mode. Keep Plus packaging separate from upstream. Update this file with each change.
 
 1.18.4: initial public port of the Plus Android editor, image context, chat style, optional search, separate 18+ history and varied openings. Public demo art only. Device testing pending.
+
+1.18.6: image notes are per slot, bounded by the last 18 messages. Share observations only, not ordinary captions or replies. Keep review opt-in, in memory and confirmed per resend. Run offline/check.ps1 with JDK 17+ and Python 3. Device and provider validation still required.

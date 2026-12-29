@@ -94,6 +94,9 @@ enum ApiFormat {
         }
     }
     JSONObject payload(String model,String system,JSONArray turns,String caption,String ref,JSONObject[] targets,String marker)throws JSONException{
+        return payload(model,system,turns,caption,ref,targets,marker,false);
+    }
+    JSONObject payload(String model,String system,JSONArray turns,String caption,String ref,JSONObject[] targets,String marker,boolean compact)throws JSONException{
         if(targets.length>0){
             JSONObject text=new JSONObject().put("text",caption);
             if(this!=GEMINI)text.put("type",this==RESPONSES?"input_text":"text");
@@ -101,8 +104,8 @@ enum ApiFormat {
             if(!ref.isEmpty())parts.put(image(new JSONObject(),ref,"image/png"));
             for(int i=0;i<targets.length;i++){
                 JSONObject target=targets[i]=new JSONObject();
-                parts.put(image(target,marker,targets.length>1?"image/jpeg":"image/png"));
-                if(this==CHAT)target.put("detail","high");
+                parts.put(image(target,marker,compact||targets.length>1?"image/jpeg":"image/png"));
+                if(this==CHAT)target.put("detail",compact?"auto":"high");
             }
             turns.put(Brain.msg("user",parts));
         }

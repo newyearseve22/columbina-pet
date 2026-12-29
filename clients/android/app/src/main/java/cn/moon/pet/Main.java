@@ -320,14 +320,14 @@ public class Main extends Activity {
     }
     void more(){
         String screenItem=Capture.isActive()?"发送当前屏幕给哥伦比娅":"授权整个屏幕";
-        new AlertDialog.Builder(this).setItems(new String[]{screenItem,"停止屏幕观察","表情相册 · "+faces.length()+" 张","记一件事","配置 AI"},(a,i)->{
+        new AlertDialog.Builder(this).setItems(new String[]{screenItem,"停止屏幕观察","表情相册 · "+faces.length()+" 张","记一件事","配置 AI","重看最近图片"},(a,i)->{
             if(i==0){
                 if(!Brain.ready()){toast("需要先配置支持图片的模型");api();}
                 else if(Capture.isActive())Capture.requestCapture();
                 else startActivity(new Intent(this,Look.class));
             }
             if(i==1){if(Capture.isActive())stopService(new Intent(this,Capture.class));else toast("屏幕观察尚未开启");}
-            if(i==2)album();if(i==3)fact(-1,"",false);if(i==4)api();
+            if(i==2)album();if(i==3)fact(-1,"",false);if(i==4)api();if(i==5)Review.show(this);
         }).show();
     }
     void album(){
@@ -381,7 +381,7 @@ public class Main extends Activity {
                 TextView t=label(this,chunks[part],15,k.equals("error")?PINK:FG);t.setBackground(box(me?BLUE:0xff202937,16));t.setPadding(d(14),d(10),d(14),d(10));t.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels*.79));
                 t.setOnLongClickListener(v->{new AlertDialog.Builder(this).setItems(new String[]{"复制","加入长期记忆","删除这条消息"},(a,i)->{
                     if(i==0)getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("消息",s));
-                    if(i==1)fact(-1,s,false);if(i==2){db.delete("entries","id=?",new String[]{""+id});refresh();}
+                    if(i==1)fact(-1,s,false);if(i==2){Review.clear();db.delete("entries","id=?",new String[]{""+id});refresh();}
                 }).show();return true;});
                 NativeSearch.links(t);
                 wrap.addView(t,-2,-2);
@@ -411,7 +411,7 @@ public class Main extends Activity {
         gap(page,10);page.addView(label(this,name,14,MUTED));gap(page,6);EditText e=input(this,value,hint,multi);page.addView(e,-1,-2);return e;
     }
     void toggle(String key,String name){
-        Switch v=new Switch(this);v.setText(name);v.setTextSize(15);v.setTextColor(FG);v.setChecked(flag(key));v.setOnCheckedChangeListener((b,on)->put(key,on?"1":"0"));page.addView(v,-1,d(52));
+        Switch v=new Switch(this);v.setText(name);v.setTextSize(15);v.setTextColor(FG);v.setChecked(flag(key));v.setOnCheckedChangeListener((b,on)->{put(key,on?"1":"0");if(!on&&(key.equals("plus_images")||key.equals("vision_review")))Review.clear();});page.addView(v,-1,d(52));
     }
     void intimacySwitch(){
         Switch sw=new Switch(this);
@@ -433,7 +433,7 @@ public class Main extends Activity {
                 }).show();
         });
         page.addView(sw,-1,d(52));
-        note("仅限主动文字聊天。亲密对话使用独立上下文，暂停联网与自动记忆。看屏、相册和主动问候沿用普通模式。");
+        note("仅限主动文字聊天。亲密对话使用独立上下文，暂停联网与自动记忆。看屏、相册和主动问候沿用普通模式。开启看图记忆后可引用近期画面笔记。");
     }
     void settings(){
         section("settings","设置");note("哥伦比娅   /   Plus "+BuildConfig.VERSION_NAME);
@@ -447,7 +447,7 @@ public class Main extends Activity {
         item("聊天日志与诊断                              ›",this::diagnostics);
         note("记忆和聊天记录保存在这台手机。配置 AI 后，你选择的服务会收到聊天所需的上下文，包括称呼与关系、相关记忆、近期对话、时间、电量和天气。屏幕观察首次授权后默认保持 30 分钟，期间可跨应用截图，确认发送后才上传。");
         note("诊断记录"+(flag("diagnostics")?"已开启":"已关闭")+"。开启后会在本机保存模型请求和返回的文字，可在「聊天日志与诊断」中管理。");
-        item("清空聊天记录",()->confirm("删除普通和亲密对话的全部聊天记录和诊断信息？长期记忆会保留。",()->{db.delete("entries","kind!='fact'",null);prefs.edit().remove("session").apply();toast("已清空对话");}));
+        item("清空聊天记录",()->confirm("删除普通和亲密对话的全部聊天记录和诊断信息？长期记忆会保留。",()->{Review.clear();db.delete("entries","kind!='fact'",null);prefs.edit().remove("session").apply();toast("已清空对话");}));
         note("返回上一页时，输入框里的更改需要先保存。开关即时生效。");
     }
     void confirm(String s,Runnable r){new AlertDialog.Builder(this).setMessage(s).setNegativeButton("取消",null).setPositiveButton("确定",(a,b)->{if(!busy&&Brain.pending==null)r.run();else toast("请等待当前回复");}).show();}

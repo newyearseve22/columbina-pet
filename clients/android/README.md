@@ -1,5 +1,11 @@
-# Android Plus 1.18.4 (fork only)
-This branch uses cn.moon.pet.columbina.plus (26 / 1.18-plus.4), not the upstream identity. Use the upstream demo assets for public builds. This source checkout does not include the private signing key or reproduce the privately signed APK. Do not overwrite the shared release metadata.
+# Android Plus 1.18.6 (fork only)
+This branch uses cn.moon.pet.columbina.plus (28 / 1.18-plus.6), not the upstream identity. Use the upstream demo assets for public builds. This source checkout does not include the private signing key or reproduce the privately signed APK. Do not overwrite the shared release metadata.
+
+## Image follow-ups (1.18.6)
+
+Enable recent image memory in AI settings. Numbered notes support comparisons and follow-up questions across ordinary and optional intimate text chats. The model must return usable notes; a missing detail is not inferred. Exact transcription is kept separate. Screenshots default to JPEG at quality 85 with a 1600 px longest edge; full size is optional. Album imports retain their existing sizing.
+
+Optional manual review keeps the latest batch in process memory for at most ten minutes and 18 messages, subject to memory limits. Select an image under + and confirm before sending it again. Diagnostics can contain observations. Clear chat to remove stored records.
 
 # Columbina Android
 

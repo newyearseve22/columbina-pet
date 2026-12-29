@@ -36,26 +36,37 @@ class Brain {
         final byte[][] fragments;
         final ApiFormat format;
         final String model;
-        final boolean reference;
+        final boolean reference,compact;
         Body(ApiFormat format,String model,String sys,JSONArray turns,String text,String reference,Bitmap[] images)throws IOException,JSONException{
-            this.format=format;this.model=model;this.reference=!reference.isEmpty();
+            this(format,model,sys,turns,text,reference,images,false);
+        }
+        Body(ApiFormat format,String model,String sys,JSONArray turns,String text,String reference,Bitmap[] images,boolean compact)throws IOException,JSONException{
+            this.compact=compact;this.format=format;this.model=model;this.reference=!reference.isEmpty();
             targets=new JSONObject[images.length];
             encoded=new ByteArrayOutputStream[images.length];
             fragments=new byte[images.length+1][];
-            json=format.payload(model,sys,turns,text,reference,targets,marker);
-            for(int i=0;i<images.length;i++)encoded[i]=encode(images[i],images.length>1);
+            json=format.payload(model,sys,turns,text,reference,targets,marker,compact);
+            for(int i=0;i<images.length;i++)encoded[i]=encode(images[i],images.length>1,compact);
             prepare();
         }
-        static ByteArrayOutputStream encode(Bitmap original,boolean multi)throws IOException{
+        static ByteArrayOutputStream encode(Bitmap original,boolean multi,boolean compact)throws IOException{
             ByteArrayOutputStream bytes=new ByteArrayOutputStream();
             Bitmap frame=original;
             try(OutputStream out=new android.util.Base64OutputStream(bytes,Base64.NO_WRAP)){
-                if(multi&&original.hasAlpha()){
+                if(compact){
+                    int w=original.getWidth(),h=original.getHeight();
+                    int width=Vision.edge(w,h),height=Vision.edge(h,w);
+                    if(width!=w||height!=h||original.hasAlpha()){
+                        frame=Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888);
+                        Canvas canvas=new Canvas(frame);canvas.drawColor(Color.WHITE);
+                        canvas.drawBitmap(original,null,new android.graphics.Rect(0,0,width,height),new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG));
+                    }
+                }else if(multi&&original.hasAlpha()){
                     frame=Bitmap.createBitmap(original.getWidth(),original.getHeight(),Bitmap.Config.ARGB_8888);
                     Canvas canvas=new Canvas(frame);canvas.drawColor(Color.WHITE);canvas.drawBitmap(original,0,0,null);
                 }
-                Bitmap.CompressFormat codec=multi?Bitmap.CompressFormat.JPEG:Bitmap.CompressFormat.PNG;
-                if(!frame.compress(codec,multi?91:100,out))throw new IOException("图片编码失败");
+                Bitmap.CompressFormat codec=compact||multi?Bitmap.CompressFormat.JPEG:Bitmap.CompressFormat.PNG;
+                if(!frame.compress(codec,compact?85:multi?91:100,out))throw new IOException("图片编码失败");
             }finally{if(frame!=original)frame.recycle();}
             return bytes;
         }
@@ -196,7 +207,13 @@ class Brain {
         JSONArray turns=new JSONArray();
         if(!picture||flag("plus_images"))Voice.history(turns,auto,picture);
         sys=Plus.prepare(turns,text,sys,picture,auto);
-        return new Body(ApiFormat.current(),model,sys,turns,text,reference,images);
+        if(!auto&&flag("plus_images")){
+            String question=picture&&!photo?Capture.userNote(text):text;
+            Vision.attach(turns,question,Intimacy.active(picture,auto),picture);
+            if(picture&&!ChatTone.EXACT.matcher(question).find())
+                sys+="\n本轮有"+images.length+"张目标图。只在正文末尾的一个 <pet_note> 字段中，每张必须另起一行，以图1：、图2：依序编号（单张也写图1：），再以 </pet_note> 结束。勿把参考图编号。";
+        }
+        return new Body(ApiFormat.current(),model,sys,turns,text,reference,images,picture&&!photo&&!flag("screen_full"));
     }
     static String identityReference(){
         if(!flag("identity_ref"))return "";
@@ -254,6 +271,7 @@ class Brain {
             ui.postDelayed(()->{busy=false;say(auto?text:local(text),-1,auto,trace);},420+rand.nextInt(280));return;
         }
         Diagnostics trace=new Diagnostics(auto?"AI 主动聊天":photo?"AI 相册分析":picture?"AI 看屏":"AI 文字聊天");
+        final int ticket=picture?Review.begin():-1;
         final String address=get("url",""),token=get("token","");
         pool.execute(()->{
             String key="";
@@ -277,7 +295,10 @@ class Brain {
                 raw[0]=Voice.natural(raw[0],question);
                 if(lastIntimate!=null)raw[0]=Voice.variedReply(raw[0],question,lastIntimate);
                 String[] result=ChatTone.render(raw,question,picture);
+                String[] parts=picture&&result.length>=4&&flag("plus_images")&&!ChatTone.EXACT.matcher(question).find()
+                    ?Vision.parse(content,images.length,result[3]):null;
                 Plus.finish(result);
+                Bitmap[] retained=Review.copy(ticket,images);
                 if(trace.storyUsed)result[1]="";
                 if(!result[1].isEmpty())trace.field("提取的记忆",Diagnostics.redact(result[1],key));
                 if(!result[2].isEmpty())trace.field("提取的表情",result[2]);
@@ -288,7 +309,7 @@ class Brain {
                     if(!picture)say(result[0],face(result[2]),auto,trace);
                     else{
                         long id=add(photo?"photoReply":"screenReply",result[0],-1);
-                        ChatTone.remember(id,result);trace.finish(id);refresh();
+                        ChatTone.remember(id,result,parts);Review.store(ticket,id,retained);trace.finish(id);refresh();
                         if(main!=null)main.act(result[0]);
                         if(pet!=null)pet.imageReply(result[0]);
                     }

@@ -57,7 +57,7 @@ public class ScreenNote extends Activity {
             preview.setContentDescription("本次截图预览，点击查看原图");
             preview.setOnClickListener(v->showOriginal());
             card.addView(preview,-1,Math.min(d(430),bounds.height()*42/100));gap(card,4);
-            TextView hint=label(c,"原图 "+image.getWidth()+" × "+image.getHeight()+"   ·   点按放大",13,LINK);
+            TextView hint=label(c,"点按看原图 · 发送 "+(flag("screen_full")?"原图":Vision.edge(image.getWidth(),image.getHeight())+" × "+Vision.edge(image.getHeight(),image.getWidth())),13,LINK);
             hint.setGravity(Gravity.CENTER);
             hint.setMinHeight(d(30));
             hint.setOnClickListener(v->showOriginal());

@@ -82,7 +82,9 @@ public class Moon extends Application {
         ContentValues values=new ContentValues();
         values.put("kind",kind);values.put("body",body);values.put("stamp",System.currentTimeMillis());
         values.put("pin",0);values.put("face",face);
-        return db.insertOrThrow("entries",null,values);
+        long added=db.insertOrThrow("entries",null,values);
+        if(!kind.equals("fact"))ui.post(Review::prune);
+        return added;
     }
     static void remember(String s){
         s=clip(s.trim(),400); if(s.isEmpty()||s.equals("无")||s.equals("null"))return;
