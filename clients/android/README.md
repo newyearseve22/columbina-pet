@@ -1,5 +1,9 @@
-# Android Plus 1.18.6 (fork only)
-This branch uses cn.moon.pet.columbina.plus (28 / 1.18-plus.6), not the upstream identity. Use the upstream demo assets for public builds. This source checkout does not include the private signing key or reproduce the privately signed APK. Do not overwrite the shared release metadata.
+# Android Plus 1.18.8 (fork only)
+This branch uses cn.moon.pet.columbina.plus (30 / 1.18-plus.8), not the upstream identity. Use the upstream demo assets for public builds. This source checkout does not include the private signing key or reproduce the privately signed APK. Do not overwrite the shared release metadata.
+
+## Optional 18+ text chat (1.18.7–8)
+
+The confirmation dialog includes a model suggestion, not a provider change or a guarantee. Short actions in parentheses are optional. One model-supplied interaction label and phase can accompany the next private-mode text request for up to 15 minutes in memory. This is context, not consent. Disabling the mode or deleting a chat message clears the cue, not the remaining chat history.
 
 ## Image follow-ups (1.18.6)
 

@@ -34,6 +34,8 @@ final class Diagnostics {
         if(enabled)try{data.put(key,value);}catch(JSONException ignored){}
     }
     static String redact(String s,String key){
+        if(s.contains("〔临时互动资料〕")||s.toLowerCase(Locale.ROOT).contains("scene"))
+            s=Scene.redacted(s);
         if(persona!=null&&!persona.trim().isEmpty()){
             s=s.replace(persona.trim(),"[角色卡已隐藏]");
             String quoted=JSONObject.quote(persona.trim());

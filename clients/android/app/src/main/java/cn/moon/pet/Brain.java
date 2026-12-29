@@ -213,6 +213,8 @@ class Brain {
             if(picture&&!ChatTone.EXACT.matcher(question).find())
                 sys+="\n本轮有"+images.length+"张目标图。只在正文末尾的一个 <pet_note> 字段中，每张必须另起一行，以图1：、图2：依序编号（单张也写图1：），再以 </pet_note> 结束。勿把参考图编号。";
         }
+        if(Intimacy.active(picture,auto)&&!ChatTone.EXACT.matcher(text).find())
+            Scene.attach(turns,android.os.SystemClock.elapsedRealtimeNanos());
         return new Body(ApiFormat.current(),model,sys,turns,text,reference,images,picture&&!photo&&!flag("screen_full"));
     }
     static String identityReference(){
@@ -272,6 +274,7 @@ class Brain {
         }
         Diagnostics trace=new Diagnostics(auto?"AI 主动聊天":photo?"AI 相册分析":picture?"AI 看屏":"AI 文字聊天");
         final int ticket=picture?Review.begin():-1;
+        final long sceneTurn=Scene.ticket();
         final String address=get("url",""),token=get("token","");
         pool.execute(()->{
             String key="";
@@ -290,7 +293,8 @@ class Brain {
                 }
                 String content=payload.format.reply(response);
                 trace.field("模型正文（处理前）",Diagnostics.redact(content,key));
-                String[] raw=!picture?parse(content):new String[]{content,"",""};
+                boolean scene=lastIntimate!=null&&!ChatTone.EXACT.matcher(text).find();
+                String[] raw=!picture?parse(scene?Scene.visible(content):content):new String[]{content,"",""};
                 String question=!picture||photo?text:Capture.userNote(text);
                 raw[0]=Voice.natural(raw[0],question);
                 if(lastIntimate!=null)raw[0]=Voice.variedReply(raw[0],question,lastIntimate);
@@ -306,7 +310,10 @@ class Brain {
                 ui.post(()->{
                     busy=false;
                     if(!Intimacy.enabled()&&!auto&&!picture&&flag("learn")&&!Voice.explicit(text))remember(result[1]);
-                    if(!picture)say(result[0],face(result[2]),auto,trace);
+                    if(!picture){
+                        if(scene)Scene.commit(sceneTurn,text,result[0],content,android.os.SystemClock.elapsedRealtimeNanos());
+                        say(result[0],face(result[2]),auto,trace);
+                    }
                     else{
                         long id=add(photo?"photoReply":"screenReply",result[0],-1);
                         ChatTone.remember(id,result,parts);Review.store(ticket,id,retained);trace.finish(id);refresh();

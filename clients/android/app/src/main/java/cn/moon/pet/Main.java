@@ -381,7 +381,7 @@ public class Main extends Activity {
                 TextView t=label(this,chunks[part],15,k.equals("error")?PINK:FG);t.setBackground(box(me?BLUE:0xff202937,16));t.setPadding(d(14),d(10),d(14),d(10));t.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels*.79));
                 t.setOnLongClickListener(v->{new AlertDialog.Builder(this).setItems(new String[]{"复制","加入长期记忆","删除这条消息"},(a,i)->{
                     if(i==0)getSystemService(android.content.ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("消息",s));
-                    if(i==1)fact(-1,s,false);if(i==2){Review.clear();db.delete("entries","id=?",new String[]{""+id});refresh();}
+                    if(i==1)fact(-1,s,false);if(i==2){Review.clear();Scene.clear();db.delete("entries","id=?",new String[]{""+id});refresh();}
                 }).show();return true;});
                 NativeSearch.links(t);
                 wrap.addView(t,-2,-2);
@@ -423,9 +423,9 @@ public class Main extends Activity {
             boolean next=sw.isChecked();
             sw.setChecked(Intimacy.enabled());
             if(busy||Brain.pending!=null){toast("请等待当前回复");return;}
-            if(!next){put(Intimacy.KEY,"0");sw.setChecked(false);finishReply();return;}
+            if(!next){Scene.clear();put(Intimacy.KEY,"0");sw.setChecked(false);finishReply();return;}
             new AlertDialog.Builder(this).setTitle("开启亲密回应？")
-                .setMessage("仅限成年人。你扮演旅行者，与她都是成年人，彼此非常亲密。她会按自己的意愿用非露骨的台词回应亲密举动，双方都可以随时停下。模型仍可能拒绝。\n\n文字会发给所选 AI，保存在本机，并可出现在浮窗、诊断及导出日志中。关闭会隐藏这些消息，再开启可继续。清空聊天会同时删除两种模式的记录。")
+                .setMessage("仅限成年人。你扮演旅行者，与她都是成年人，彼此非常亲密。她会按自己的意愿用含蓄的台词或（动作）回应，也可以主动亲近，双方都可以随时停下。模型仍可能拒绝。\n\n模型建议：推荐使用 GPT 系列。使用 DeepSeek、Qwen（通义千问）等模型时，部分亲密请求可能被拦截，影响互动体验。实际效果取决于模型版本和服务商。\n\n文字会发给所选 AI，保存在本机，并可出现在浮窗、诊断及导出日志中。关闭会隐藏这些消息，再开启可继续。清空聊天会同时删除两种模式的记录。")
                 .setNegativeButton("取消",null)
                 .setPositiveButton("我已满 18 岁，开启",(d,w)->{
                     if(busy||Brain.pending!=null){toast("请等待当前回复");return;}
@@ -433,7 +433,7 @@ public class Main extends Activity {
                 }).show();
         });
         page.addView(sw,-1,d(52));
-        note("仅限主动文字聊天。亲密对话使用独立上下文，暂停联网与自动记忆。看屏、相册和主动问候沿用普通模式。开启看图记忆后可引用近期画面笔记。");
+        note("仅限主动文字聊天。亲密对话使用独立上下文，暂停联网与自动记忆。最近一项互动的简称和进度可随下轮文字发送，临时保留 15 分钟，关闭模式或删除聊天消息即清除。看屏、相册和主动问候沿用普通模式。开启看图记忆后可引用近期画面笔记。");
     }
     void settings(){
         section("settings","设置");note("哥伦比娅   /   Plus "+BuildConfig.VERSION_NAME);
@@ -447,7 +447,7 @@ public class Main extends Activity {
         item("聊天日志与诊断                              ›",this::diagnostics);
         note("记忆和聊天记录保存在这台手机。配置 AI 后，你选择的服务会收到聊天所需的上下文，包括称呼与关系、相关记忆、近期对话、时间、电量和天气。屏幕观察首次授权后默认保持 30 分钟，期间可跨应用截图，确认发送后才上传。");
         note("诊断记录"+(flag("diagnostics")?"已开启":"已关闭")+"。开启后会在本机保存模型请求和返回的文字，可在「聊天日志与诊断」中管理。");
-        item("清空聊天记录",()->confirm("删除普通和亲密对话的全部聊天记录和诊断信息？长期记忆会保留。",()->{Review.clear();db.delete("entries","kind!='fact'",null);prefs.edit().remove("session").apply();toast("已清空对话");}));
+        item("清空聊天记录",()->confirm("删除普通和亲密对话的全部聊天记录和诊断信息？长期记忆会保留。",()->{Review.clear();Scene.clear();db.delete("entries","kind!='fact'",null);prefs.edit().remove("session").apply();toast("已清空对话");}));
         note("返回上一页时，输入框里的更改需要先保存。开关即时生效。");
     }
     void confirm(String s,Runnable r){new AlertDialog.Builder(this).setMessage(s).setNegativeButton("取消",null).setPositiveButton("确定",(a,b)->{if(!busy&&Brain.pending==null)r.run();else toast("请等待当前回复");}).show();}
