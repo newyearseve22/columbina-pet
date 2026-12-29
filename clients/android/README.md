@@ -1,6 +1,9 @@
+# Android Plus 1.18.4 (fork only)
+This branch uses cn.moon.pet.columbina.plus (26 / 1.18-plus.4), not the upstream identity. Use the upstream demo assets for public builds. This source checkout does not include the private signing key or reproduce the privately signed APK. Do not overwrite the shared release metadata.
+
 # Columbina Android
 
-Native Java Android app. JDK 21, Gradle 8.9, Android Gradle Plugin 8.7.3, compile SDK 36, target SDK 35, minimum SDK 28 (Android 9). Install Node.js 24 for shared art staging. Use Android Studio or run gradlew.bat :app:assembleDebug. The debug package has the .test suffix. Use a release build for personal data.
+Native Java Android app. JDK 21, Gradle 8.9, Android Gradle Plugin 8.7.3, compile SDK 36, target SDK 35, minimum SDK 33 (Android 13). Install Node.js 24 for shared art staging. Use Android Studio or run gradlew.bat :app:assembleDebug. The debug package has the .test suffix. Use a release build for personal data.
 
 A saved Plus card overrides the local config/persona.txt or staged profile. Reset to default and save to use the original provider again. See the file overrides below. Diagnostics hides the system prompt for all protocols, including previously stored requests on export. The AI service still receives the full prompt. Local assets and traffic to a user-selected endpoint are not a secrecy boundary.
 

@@ -436,7 +436,7 @@ public class Main extends Activity {
         note("仅限主动文字聊天。亲密对话使用独立上下文，暂停联网与自动记忆。看屏、相册和主动问候沿用普通模式。");
     }
     void settings(){
-        section("settings","设置");note("哥伦比娅   /   "+BuildConfig.VERSION_NAME);
+        section("settings","设置");note("哥伦比娅   /   Plus "+BuildConfig.VERSION_NAME);
         item("AI 接口与模型                                   ›",this::api);
         item("人设与角色卡                                      ›",new Persona(this));
         item("称呼与关系                                        ›",this::relationship);
