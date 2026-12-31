@@ -3,7 +3,6 @@ package cn.moon.pet;
 import java.util.regex.*;
 import org.json.*;
 
-/** A single optional continuity cue. Never a permission or a substitute for dialogue. */
 final class Scene {
     static final String GUIDE = """
 
@@ -41,7 +40,7 @@ final class Scene {
         Matcher field=FIELD.matcher(raw);
         if(!field.find()){clear();return;}
         Matcher value=VALUE.matcher(field.group(1).trim());
-        if(field.find()||!value.matches()||reply.isBlank()){clear();return;}
+        if(field.find()||!value.matches()||reply.trim().isEmpty()){clear();return;}
         String next=value.group(2);
         if(!question.contains(next)&&!reply.contains(next)&&!(next.equals(name)&&now-changed<TTL)){
             clear();return;

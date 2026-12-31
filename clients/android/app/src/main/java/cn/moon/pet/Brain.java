@@ -209,7 +209,8 @@ class Brain {
         sys=Plus.prepare(turns,text,sys,picture,auto);
         if(!auto&&flag("plus_images")){
             String question=picture&&!photo?Capture.userNote(text):text;
-            Vision.attach(turns,question,Intimacy.active(picture,auto),picture);
+            if(!picture||trace==null||!trace.privateImage||Intimacy.enabled())
+                Vision.attach(turns,question,Intimacy.active(picture,auto)||(picture&&trace!=null&&trace.privateImage),picture);
             if(picture&&!ChatTone.EXACT.matcher(question).find())
                 sys+="\n本轮有"+images.length+"张目标图。只在正文末尾的一个 <pet_note> 字段中，每张必须另起一行，以图1：、图2：依序编号（单张也写图1：），再以 </pet_note> 结束。勿把参考图编号。";
         }
@@ -246,13 +247,18 @@ class Brain {
         if(pending!=null&&(auto||picture)){toast("请等上一句说完");return false;}
         if(busy){toast("等她说完这一句吧");return false;}
         if(picture&&!ready()){toast("请先配置支持图片的 AI");return false;}
+        if(auto){
+            if(pet==null||!pet.carePending||picture)return false;
+            dispatch(text,images,true,false);
+            return true;
+        }
         Moon.finishReply();busy=true;
         if(!auto){
             put("last",""+System.currentTimeMillis());put("waiting","0");
             if(!picture)add(Intimacy.kind("me",Intimacy.enabled()),text,-1);
-            else if(photo)add("photo",stripWhitespace((images.length==1?"[图片] ":"["+images.length+" 张图片] ")+text),-1);
-            else add("screen",stripWhitespace("[屏幕截图] "+Capture.userNote(text)),-1);
-            if(!Intimacy.enabled()&&flag("learn")&&!picture&&text.matches("^(请|帮我)?记住[：:，, ]*.+"))remember(text.replaceFirst("^(请|帮我)?记住[：:，, ]*",""));
+            else if(photo)add(Intimacy.kind("photo",Intimacy.enabled()),stripWhitespace((images.length==1?"[图片] ":"["+images.length+" 张图片] ")+text),-1);
+            else add(Intimacy.kind("screen",Intimacy.enabled()),stripWhitespace("[屏幕截图] "+Capture.userNote(text)),-1);
+            if(!picture&&Voice.explicit(text))remember(FactStore.text(),MemoryRules.direct(text));
         }
         if(ready()&&!auto&&!picture){
             busy=false;
@@ -268,19 +274,26 @@ class Brain {
     }
     static void dispatch(String text,Bitmap[] images,boolean auto,boolean photo){
         boolean picture=images.length>0;
+        final PetService owner=auto?pet:null;
         if(!ready()){
-            Diagnostics trace=new Diagnostics(auto?"本地主动聊天":"本地回复 · 未配置 AI");
-            ui.postDelayed(()->{busy=false;say(auto?text:local(text),-1,auto,trace);},420+rand.nextInt(280));return;
+            if(auto){owner.completeCare(text,null,null);return;}
+            Diagnostics trace=new Diagnostics("本地回复 · 未配置 AI");
+            ui.postDelayed(()->{busy=false;say(local(text),-1,false,trace);},420+rand.nextInt(280));return;
         }
-        Diagnostics trace=new Diagnostics(auto?"AI 主动聊天":photo?"AI 相册分析":picture?"AI 看屏":"AI 文字聊天");
+        Diagnostics trace=new Diagnostics(auto?(Care.IDLE.equals(text)?"AI 主动问候":"AI 作息关怀"):photo?"AI 相册分析":picture?"AI 看屏":"AI 文字聊天");
         final int ticket=picture?Review.begin():-1;
         final long sceneTurn=Scene.ticket();
+        final FactStore store=FactStore.text();
+        final boolean privateTurn=!auto&&store==FactStore.PRIVATE;
+        trace.privateImage=picture&&privateTurn;
+        final boolean canLearn=!auto&&!picture&&store.learning();
         final String address=get("url",""),token=get("token","");
         pool.execute(()->{
             String key="";
             try{
                 String lastIntimate=Intimacy.active(picture,auto)?Voice.previous(Intimacy.kind("her",true),0):null;
                 Body payload=buildRequest(text,images,auto,photo,trace);
+                if(picture&&privateTurn!=Intimacy.enabled())throw new IOException("模式已切换，请重新发送");
                 URL url=payload.format.endpoint(address,payload.model,flag("exact"));
                 key=crypt(token,false);
                 trace.request(url,payload,images,key);
@@ -304,38 +317,43 @@ class Brain {
                 Plus.finish(result);
                 Bitmap[] retained=Review.copy(ticket,images);
                 if(trace.storyUsed)result[1]="";
-                if(!result[1].isEmpty())trace.field("提取的记忆",Diagnostics.redact(result[1],key));
+                if(!privateTurn&&!result[1].isEmpty())trace.field("提取的记忆",Diagnostics.redact(result[1],key));
                 if(!result[2].isEmpty())trace.field("提取的表情",result[2]);
                 trace.field("应用调整过正文",!result[0].equals(content));
                 ui.post(()->{
+                    if(auto){owner.completeCare(text,result[0],trace);return;}
                     busy=false;
-                    if(!Intimacy.enabled()&&!auto&&!picture&&flag("learn")&&!Voice.explicit(text))remember(result[1]);
+                    if(canLearn&&store.extract(text,trace.storyUsed,Voice.explicit(text))){
+                        String note=MemoryRules.clean(result[1]);
+                        if(!note.isEmpty())remember(store,note);
+                        else if(MemoryRules.important(text)&&FactStore.safe(text)&&address.equals(get("url",""))&&token.equals(get("token","")))
+                            Memo.recover(store,result[0]);
+                    }
                     if(!picture){
                         if(scene)Scene.commit(sceneTurn,text,result[0],content,android.os.SystemClock.elapsedRealtimeNanos());
                         say(result[0],face(result[2]),auto,trace);
                     }
                     else{
-                        long id=add(photo?"photoReply":"screenReply",result[0],-1);
-                        ChatTone.remember(id,result,parts);Review.store(ticket,id,retained);trace.finish(id);refresh();
+                        long id=add(Intimacy.kind(photo?"photoReply":"screenReply",privateTurn),result[0],-1);
+                        ChatTone.remember(id,result,parts);Review.store(ticket,id,retained);if(!privateTurn)trace.finish(id);refresh();
+                        if(privateTurn&&!Intimacy.enabled())return;
                         if(main!=null)main.act(result[0]);
                         if(pet!=null)pet.imageReply(result[0]);
                     }
                 });
             }catch(Exception|OutOfMemoryError e){
+                if(auto){ui.post(()->owner.completeCare(text,null,trace));return;}
                 boolean refusal=e instanceof HttpFailure f&&f.refusal;
-                String message=(auto?"主动聊天 · ":refusal?"":"发送失败 · ")+ApiErrors.describe(e,images.length);
-                String detail=ApiErrors.details(e,key);
+                String message=(refusal?"":"发送失败 · ")+ApiErrors.describe(e,images.length);
+                String detail=privateTurn?"亲密对话未保存服务商错误原文。":ApiErrors.details(e,key);
                 trace.field("异常类型",e.getClass().getName());
                 trace.field("异常详情",Diagnostics.redact(clip(String.valueOf(e.getMessage()),2000),key));
-                if(auto&&!refusal)trace.field("回退方式","AI 请求失败，改用本地主动消息");
                 ui.post(()->{
                     busy=false;
-                    if(auto&&!refusal)say(text,-1,true,trace);
-                    else{
-                        trace.finish(ApiErrors.saveError(message,detail));
+                        long errorId=ApiErrors.saveError(message,detail);
+                        if(!privateTurn)trace.finish(errorId);
                         refresh();
                         if(pet!=null)pet.errorReply(message,detail);
-                    }
                 });
             }finally{for(Bitmap image:images)image.recycle();}
         });

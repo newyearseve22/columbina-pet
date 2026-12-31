@@ -6,26 +6,30 @@ import org.json.*;
 public final class ChatTone {
     static final String TABLE="CREATE TABLE IF NOT EXISTS plus_image_notes (source INTEGER PRIMARY KEY, reply INTEGER UNIQUE NOT NULL, note TEXT NOT NULL)";
     static final String CLEAN="CREATE TRIGGER IF NOT EXISTS plus_note_delete AFTER DELETE ON entries BEGIN DELETE FROM plus_image_notes WHERE source=OLD.id OR reply=OLD.id; END";
-    static final String INSERT="INSERT OR REPLACE INTO plus_image_notes(source,reply,note) SELECT a.id,b.id,? FROM entries a JOIN entries b ON b.id=? WHERE a.id=(SELECT max(id) FROM entries WHERE id<b.id AND kind!='fact') AND ((a.kind='screen' AND b.kind='screenReply') OR (a.kind='photo' AND b.kind='photoReply'))";
-    static final String TRIM="DELETE FROM plus_image_notes WHERE source NOT IN (SELECT id FROM entries WHERE kind IN ('me','her','intimate_me','intimate_her','photo','screen','screenReply','photoReply') ORDER BY id DESC LIMIT 18)";
+    static final String INSERT="INSERT OR REPLACE INTO plus_image_notes(source,reply,note) SELECT a.id,b.id,? FROM entries a JOIN entries b ON b.id=? WHERE a.id=(SELECT max(id) FROM entries WHERE id<b.id AND kind!='fact') AND ((a.kind='screen' AND b.kind='screenReply') OR (a.kind='photo' AND b.kind='photoReply') OR (a.kind IN ('intimate_photo','intimate_screen') AND b.kind=a.kind||'Reply'))";
+    static final String TRIM="DELETE FROM plus_image_notes WHERE source NOT IN (SELECT id FROM entries WHERE kind IN ('me','her','intimate_me','intimate_her','intimate_photo','intimate_screen','intimate_photoReply','intimate_screenReply','photo','screen','screenReply','photoReply') ORDER BY id DESC LIMIT 18)";
     static final String LOOKUP="CASE WHEN kind IN ('screen','photo') THEN COALESCE((SELECT char(10)||'〔先前画面资料，仅作背景〕'||note FROM plus_image_notes WHERE source=recent.id),'') ELSE '' END";
-    // Only image observations cross the mode boundary, never captions or either chat log.
-    static final String SHARED="SELECT role,content FROM ("+
-        "SELECT id,CASE WHEN kind='intimate_her' THEN 'her' ELSE 'me' END role,body content FROM "+
+
+    // Share only complete image turns. The visible answer survives a missing model note.
+    static final String SHARED="WITH recent AS (SELECT id,kind,body FROM entries WHERE kind IN ('intimate_me','intimate_her','intimate_photo','intimate_screen','intimate_photoReply','intimate_screenReply','photo','screen','photoReply','screenReply','me','her') ORDER BY id DESC LIMIT 18), "+
+        "pairs AS (SELECT u.id AS src,u.body AS question,r.id AS rid,r.body AS answer,r.kind AS type FROM recent u JOIN recent r "+
+        "ON r.id=(SELECT min(id) FROM recent WHERE id>u.id) AND r.kind=u.kind||'Reply' WHERE u.kind IN ('photo','screen','intimate_photo','intimate_screen')) "+
+        "SELECT role,content FROM (SELECT id,CASE WHEN kind='intimate_her' THEN 'her' ELSE 'me' END role,body content FROM "+
         "(SELECT id,kind,body FROM entries WHERE kind IN ('intimate_me','intimate_her') ORDER BY id DESC LIMIT 18) "+
-        "UNION ALL SELECT e.id,'me','〔先前画面资料，仅作背景〕'||COALESCE(n.note,'曾发送图片，无可靠细节，请勿猜测') "+
-        "FROM (SELECT id,kind FROM entries WHERE kind IN ('intimate_me','intimate_her','photo','screen','photoReply','screenReply','me','her') ORDER BY id DESC LIMIT 18) e "+
-        "LEFT JOIN plus_image_notes n ON n.source=e.id WHERE e.kind IN ('screen','photo')) ORDER BY id";
+        "UNION ALL SELECT p.src,'me',p.question||COALESCE(char(10)||'〔先前画面资料，仅作背景〕'||n.note,'') FROM pairs p "+
+        "LEFT JOIN plus_image_notes n ON n.source=p.src AND n.reply=p.rid "+
+        "UNION ALL SELECT rid,'her',CASE WHEN type IN ('screenReply','intimate_screenReply') THEN '[上次截图回复] ' ELSE '[上次相册回复] ' END||answer FROM pairs) ORDER BY id";
     static volatile boolean ready;
     public static void init(){
         try{
             Moon.db.execSQL(TABLE); Moon.db.execSQL(CLEAN);
             Moon.db.execSQL(Vision.TABLE); Moon.db.execSQL(Vision.CLEAN);
+            Moon.db.execSQL("DROP TRIGGER IF EXISTS plus_note_expire_v5");
             Moon.db.execSQL(EXPIRE); Moon.db.execSQL(TRIM);
             ready=true;
         }catch(android.database.SQLException e){ready=false;}
     }
-    static final String EXPIRE="CREATE TRIGGER IF NOT EXISTS plus_note_expire_v5 AFTER INSERT ON entries WHEN NEW.kind IN ('me','her','intimate_me','intimate_her','screen','photo','screenReply','photoReply') AND EXISTS(SELECT 1 FROM plus_image_notes) BEGIN "+TRIM+"; END";
+    static final String EXPIRE="CREATE TRIGGER IF NOT EXISTS plus_note_expire_v6 AFTER INSERT ON entries WHEN NEW.kind IN ('me','her','intimate_me','intimate_her','intimate_photo','intimate_screen','intimate_photoReply','intimate_screenReply','screen','photo','screenReply','photoReply') AND EXISTS(SELECT 1 FROM plus_image_notes) BEGIN "+TRIM+"; END";
     public static void remember(long id,String[] reply,String[] parts){
         if(!ready||parts==null||reply.length<4||!Moon.flag("plus_images"))return;
         try {

@@ -1,5 +1,5 @@
-# Android Plus 1.18.8 (fork only)
-This branch uses cn.moon.pet.columbina.plus (30 / 1.18-plus.8), not the upstream identity. Use the upstream demo assets for public builds. This source checkout does not include the private signing key or reproduce the privately signed APK. Do not overwrite the shared release metadata.
+# Android Plus 1.18.16 (fork only)
+This branch uses cn.moon.pet.columbina.plus (38 / 1.18-plus.16), not the upstream identity. Use the upstream demo assets for public builds. This source checkout does not include the private signing key or reproduce the privately signed APK. See [shared feature notes](../MEMORY.md) for the current behavior and tests.
 
 ## Optional 18+ text chat (1.18.7–8)
 
@@ -15,12 +15,12 @@ Optional manual review keeps the latest batch in process memory for at most ten 
 
 Native Java Android app. JDK 21, Gradle 8.9, Android Gradle Plugin 8.7.3, compile SDK 36, target SDK 35, minimum SDK 33 (Android 13). Install Node.js 24 for shared art staging. Use Android Studio or run gradlew.bat :app:assembleDebug. The debug package has the .test suffix. Use a release build for personal data.
 
-A saved Plus card overrides the local config/persona.txt or staged profile. Reset to default and save to use the original provider again. See the file overrides below. Diagnostics hides the system prompt for all protocols, including previously stored requests on export. The AI service still receives the full prompt. Local assets and traffic to a user-selected endpoint are not a secrecy boundary.
+Diagnostics redact system instructions on export. The configured AI provider receives the context used to generate a reply.
 
 - Main and Design implement the chat, settings, memory editor and character display.
 - Moon handles SQLite, preferences, memory selection and Android Keystore.
 - Conversation shuffles independent writing cues and local replies. Voice implements conversational style, response segmentation and context filtering. It uses only the current app profile and local memory.
-- AiSettings offers editable model IDs with provider-specific dropdowns. Custom endpoints use manual entry only. Model menus are ordered by recency and usage together. The text and image connection tests use the current unsaved form. Each sends one request which may incur a charge. An empty key reuses the saved key only for an identical address. Image tests use a generated blue square. Success indicates a nonempty text response. Image understanding is unverified. Probes do not use the character card, memory, chat history, or the saved conversation session.
+- AiSettings offers editable model IDs with provider-specific dropdowns. Custom endpoints use manual entry only. Model menus are ordered by recency and usage together. The text and image connection tests use the current unsaved form. Each sends one request which may incur a charge. An empty key reuses the saved key only for an identical address. Image tests use a generated blue square. Success indicates a nonempty text response. Image understanding is unverified. Probes do not use saved memory, chat history, or the saved conversation session.
 - AiSettings contains the preset catalog and custom endpoint editor. ApiFormat maps text and image requests to Chat Completions, Responses, Anthropic Messages, or Gemini generateContent. Brain handles HTTPS and weather lookup.
 - Main uses the system photo picker and a content URI. It handles up to six ordered photos. Multi-selection uses a 1536 px edge and single selection a 2048 px edge. Photos upload only on Send. Photo entries store the caption and response only. Screen captures keep their original resolution.
 - Diagnostics stores per-reply request and response details locally with image payloads and authentication removed. Users can disable it, clear it separately and export a UTF-8 chat log via the Storage Access Framework. ApiErrors recognizes explicit provider refusals, including HTTP 200 responses with blocked content. Chinese summaries link to sanitized server details. Error details are part of the failed chat entry even when diagnostic recording is disabled. Deleting the entry or clearing diagnostics removes those details. Test failures are shown only in the settings page.
@@ -35,16 +35,18 @@ Screen observation uses a foreground MediaProjection session for a configurable 
 
 ## 本机资料
 
-三端共用的人设包、可选剧情库和导入位置见 [跨端指南](../README.md)。配置变更后重新启动应用。调试包带有使用虚构数据的记忆导入导出测试。
+三端安装、构建和记忆迁移方法见 [跨端指南](../README.md)。配置变更后重新启动应用。调试包带有使用虚构数据的记忆导入导出测试。
 
-## Plus changes
+## Optional Android chat features
 
-Android only. The editor sends the active card to the configured provider. Optional image notes support follow-up questions without resending old pictures. Native search and Tavily are alternatives; search requests may send a query to a separate provider. Keep real keys and personal assets outside source control.
+Android only. Optional image notes support follow-up questions without resending old pictures. Native search and Tavily are alternatives; search requests may send a query to a separate provider. Keep real keys and personal assets outside source control.
 
-For offline tests run PowerShell 7 with a JDK on PATH:
+For offline tests run PowerShell 7 with JDK 17+ and Python 3 on PATH:
     ./offline/check.ps1 -AndroidJar <path-to-android.jar> -JsonJar <path-to-org.json-runtime-jar>
 The isolated test doubles are outside app/src. Use the regular Gradle build for the application.
 
-### Optional 18+ replies
+### Image follow-ups
 
-Disabled by default. Confirmation enables a separate 18-message context for manual text, without search or automatic learning. Images and proactive messages use the ordinary path. Turning this off hides rather than erases local entries. Diagnostics, overlays and manual exports are not privacy boundaries.
+With image memory enabled, the latest 18 messages bound the lifetime of per-image notes. Ask about a numbered picture or compare two pictures. Missing details are not assigned to a different picture. Notes can be included in later replies and in diagnostics. Clear chat to delete the records.
+
+Screenshot uploads default to JPEG quality 85, longest edge at most 1600 px. Full-size PNG is optional. Album imports keep their existing size limits. Opt-in manual review keeps the latest batch in process memory for up to ten minutes and 18 messages, subject to memory limits. Select an image under + and confirm before resending.

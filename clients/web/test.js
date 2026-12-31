@@ -104,7 +104,7 @@ for(const style of ['chat/completions','responses'])test(style+' 流式、单图
 const {library,readIndex,body}=require('./story')
 const storyQuery='示例屋里的纸风车好喝吗'
 const marker='演示风车共四个叶片'
-test('共享索引、剧情正文及 Android Smoke 场景',()=>{
+test('共享索引与示例数据',()=>{
   const lib=library('data','non-existent-test-folder')
   const {cards}=readIndex('data')
   assert.equal(cards.size,1)
@@ -114,7 +114,7 @@ test('共享索引、剧情正文及 Android Smoke 场景',()=>{
   assert.deepEqual(lib.select(storyQuery),['Demo1'])
   assert.ok(lib.recall(storyQuery).includes(marker))
 })
-test('站长覆盖、热读单条剧情、损坏回退',t=>{
+test('本机覆盖、按需读取和损坏回退',t=>{
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'moon-story-'))
   fs.mkdirSync(path.join(tmp,'story/cards'),{recursive:true})
   const write=(rel,text)=>fs.writeFileSync(path.join(tmp,rel),text)
@@ -122,23 +122,23 @@ test('站长覆盖、热读单条剧情、损坏回退',t=>{
     for(const f of ['story/cards/Demo1.json','story/index.json','persona.txt'])fs.unlinkSync(path.join(tmp,f))
     for(const dir of ['story/cards','story',''])fs.rmdirSync(path.join(tmp,dir))
   })
-  write('persona.txt','\uFEFF自定义角色卡')
+  write('persona.txt','\uFEFF示例配置')
   write('story/index.json','{"version":1}')
   write('story/cards/Demo1.json','{"id":"Demo1","text":"自定义回忆"}')
   const lib=library('data',tmp)
-  assert.equal(lib.persona,'自定义角色卡')
+  assert.equal(lib.persona,'示例配置')
   assert.match(lib.recall(storyQuery),/自定义回忆/)
   write('story/cards/Demo1.json','{"id":"R00","text":"不匹配"}')
   assert.ok(lib.recall(storyQuery).includes(marker))
 })
-for(const style of ['chat/completions','responses'])test(style+' 只用当前输入触发剧情，隔离记忆和连接测试',async t=>{
+for(const style of ['chat/completions','responses'])test(style+' 按当前输入读取上下文，连接测试独立',async t=>{
   const records=[]
   const target=await listen(t,http.createServer(async(req,res)=>{
     let s=''
     for await(const part of req)s+=part
     records.push(JSON.parse(s))
     res.setHeader('Content-Type','application/json')
-    const text='还记得那杯咖啡。\n[记忆:错误的剧情记忆]'
+    const text='还记得那杯咖啡。\n[记忆:模拟返回值]'
     res.end(JSON.stringify(style==='responses'?{output:[{content:[{type:'output_text',text}]}]}:{choices:[{message:{content:text}}]}))
   }))
   const config={OPENAI_BASE_URL:target+'/v1/'+style,OPENAI_MODEL:'chat',OPENAI_VISION_MODEL:'vision',OPENAI_API_KEY:'fake-test-key'}
@@ -152,7 +152,7 @@ for(const style of ['chat/completions','responses'])test(style+' 只用当前输
     [{text:storyQuery,images:[png]},true,''],
     [{text:'',images:[png]},false,''],
     [{text:'',auto:true,history:[['me',storyQuery]]},false,''],
-    [{text:'今天喝杯咖啡吧',history:[['me',storyQuery]],relation:storyQuery,facts:[storyQuery]},false,'错误的剧情记忆'],
+    [{text:'今天喝杯咖啡吧',history:[['me',storyQuery]],relation:storyQuery,facts:[storyQuery]},false,'模拟返回值'],
     [{text:'别聊示例屋里的纸风车',learn:false},false,'']
   ]){
     const data=await events(await user.post(obj))
@@ -280,4 +280,20 @@ test('三端长期记忆文件可往返，重复导入保留置顶',async()=>{
   assert.deepEqual(decodeMemory(encodeMemory(expected)),expected)
   assert.throws(()=>decodeMemory(fixture.replace('"version": 1','"version": 2')))
   assert.throws(()=>decodeMemory(fixture.replace('"pin": false','"pin": "false"')))
+})
+test('手动文字请求与其他消息隔离', async t=>{
+  const {prompt,unpack}=require('./conversation')
+  const data={...defaults,text:'测试消息',intimate:true,learn:false,history:[['me','先前的文字']]}
+  const {system,user,storyUsed}=prompt(data)
+  assert.match(system,/非露骨/)
+  assert.match(user,/先前的文字/)
+  assert.equal(storyUsed,false)
+  assert.equal(unpack('收到\n[记忆:测试事实]',data).memory,'')
+  const site=await listen(t,create({},runtime(t)))
+  const visitor=await client(site)
+  assert.equal((await visitor.post(data)).status,200)
+  for(const changes of [{learn:true},{facts:['测试事实']},{images:[png]},{text:'',auto:true}]){
+    const separate=await client(site)
+    assert.equal((await separate.post({...data,...changes})).status,403)
+  }
 })

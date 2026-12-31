@@ -38,25 +38,19 @@ final class Conversation {
     static String thinking(){
         return Profile.line("thinking1");
     }
-    static String reminder(String time){
-        return switch(time){
-            case "08:00" -> Profile.line("reminder1");
-            case "12:00" -> Profile.line("reminder2");
-            case "18:30" -> Profile.line("reminder3");
-            case "22:30" -> Profile.line("reminder4");
-            case "23:30" -> Profile.line("reminder5");
-            case "water" -> Profile.line("reminder6");
-            default -> throw new IllegalArgumentException(time);
+    static String localCare(String slot){
+        return switch(slot){
+            case "08:00" -> vary("早呀。今天第一声早安，想留给你。","我醒啦。梦里的事情，差一点就记得了。早安呀。");
+            case "12:00" -> vary("肚子先替我说话了……一起吃午饭吧？","今天的午饭，我想挑最香的那一口先吃。你呢？");
+            case "18:30" -> vary("想和你一起吃晚饭。我会给你留个位置的。","晚饭时间到了呀。我有点好奇，你最想先尝哪一道？");
+            case "22:30" -> vary("今晚的晚安，想贴近一点说给你听。","我有点困了……今天的故事，留一点给明天吧。");
+            case "23:30" -> vary("我的眼睛想先睡一小会儿了。你要不要也闭一会儿？","唔……再陪我一小会儿，就一起休息吧。");
+            case Care.IDLE -> vary("刚刚哼了一小段曲子，忽然想让你听听。","我有个小问题。两个人一起发呆，算不算也在一起玩呀？","没有什么要紧的事。只是忽然想叫你一声。");
+            default -> vary("我想去喝点水。要不要也给你留一杯？","刚哼了几句就有点渴了……陪我喝口水吧？");
         };
     }
     static String custom(String task){
         return Profile.line("custom1")+task;
-    }
-    static String nudge(){
-        int h=LocalTime.now().getHour();
-        if(h>=19)return Profile.line("nudge1");
-        if(h<11)return Profile.line("nudge2");
-        return Profile.line("nudge3");
     }
     static String facts(String question){
         LocalDateTime now=LocalDateTime.now();

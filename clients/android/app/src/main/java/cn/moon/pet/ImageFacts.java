@@ -12,7 +12,7 @@ final class ImageFacts {
     private final Map<String,Integer> top=new LinkedHashMap<>();
     ImageFacts(String caption){query=caption.substring(0,Math.min(128,caption.length()));}
     void offer(String text,boolean pinned){
-        if(text==null||text.isBlank()||SECRET.matcher(text).find())return;
+        if(text==null||text.trim().isEmpty()||SECRET.matcher(text).find())return;
         int score=(NAME.matcher(text).find()?40:0)+(pinned?20:0);
         for(int i=1;i<query.length();i++){
             String token=query.substring(i-1,i+1);

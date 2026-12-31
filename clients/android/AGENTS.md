@@ -10,4 +10,6 @@ Use feature/plus-core for the common Android changes and feature/intimacy for th
 
 1.18.8: includes 1.18.7 opt-in actions and short-lived continuity hints. Keep model guidance informational only. Test SceneCheck, mode isolation and exact-output exceptions. Live providers and device layout unverified.
 
-Image recall: screenshots and albums use a bounded shortlist from the existing normal fact store. No private library is shipped on this branch. Do not use OCR text to query memory. Run offline/check.ps1 and node ../windows/image-check.cjs.
+Image recall: screenshots and albums use a bounded shortlist from the existing normal fact store. This was the first port, before 1.18.16. Do not use OCR text to query memory. Run offline/check.ps1 and node ../windows/image-check.cjs.
+
+1.18.16: Both clients support scoped image recall, layered memories, v2 exchange, summaries, reminders and a five-tap opt-in. See ../MEMORY.md. Keep Plus IDs separate from upstream and preserve the public profile loader.

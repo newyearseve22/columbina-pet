@@ -23,7 +23,7 @@ final class QuickChat extends LinearLayout {
         setBackground(box(CARD,18));
         setPadding(d(10),d(5),d(10),d(12));
         LinearLayout head=line(service,false);
-        TextView title=label(service,Intimacy.enabled()?"  哥伦比娅 · 18+":"  哥伦比娅",15,FG);
+        TextView title=label(service,"  哥伦比娅",15,FG);
         title.setSingleLine();
         flex(head,title);
         head.addView(button(service,"完整聊天",0,()->owner.launch(false)));

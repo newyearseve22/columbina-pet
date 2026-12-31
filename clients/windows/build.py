@@ -1,5 +1,6 @@
 """Build from the shared client sources and a stock Electron x64 archive."""
 import argparse
+import dialog_rules
 import hashlib
 import json
 import os
@@ -46,14 +47,16 @@ def build(runtime, out):
         (out / "resources/default_app.asar").unlink(missing_ok=True)
     app.mkdir(parents=True, exist_ok=True)
     (app / "public/assets").mkdir(parents=True, exist_ok=True)
-    for name in ("index.html", "style.css", "vault.js", "memory.js"):
+    for name in ("index.html", "style.css", "vault.js", "relationship.js", "stage-drag.js"):
         shutil.copy2(WEB / "public" / name, app / "public" / name)
     page = app / "public/index.html"
     html = page.read_text("utf-8").replace("轻触互动 · 左右拖动", "点点我，或拉着我挪个位置。").replace("正在打开本地记忆", "我翻翻上次聊到哪儿了。").replace("和她说点什么", "想和我聊点什么").replace(">连接中<", ">我来了…<")
+    html = html.replace("哥伦比娅 · 月下私语", "哥伦比娅 Plus · 月下私语")
     page.write_text(html.replace("</head>", '<link rel="stylesheet" href="desktop.css">\n</head>'), "utf-8")
-    for name in ("conversation.js", "upstream.js", "story.js", "profile.js"):
+    for name in ("upstream.js", "story.js", "profile.js"):
         shutil.copy2(WEB / name, app / name)
     subprocess.run(["node", str(WEB / "sync.js"), str(app)], check=True)
+    dialog_rules.stage(ANDROID / "java/cn/moon/pet", app / "data/dialog-rules.json")
     version = json.loads((app / "data/version.json").read_text())["version"]
     (app / "data/providers.json").write_text(json.dumps(presets(), ensure_ascii=False), "utf-8")
     shutil.copytree(SRC / "app", app, dirs_exist_ok=True)
@@ -62,7 +65,7 @@ def build(runtime, out):
     package["version"] = version if version.count(".") == 2 else version + ".0"
     manifest.write_text(json.dumps(package, ensure_ascii=False, indent=2), "utf-8")
     compiler = Path(os.environ["WINDIR"]) / "Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-    subprocess.run([str(compiler), "/nologo", "/optimize+", "/r:System.Web.Extensions.dll",
+    subprocess.run([str(compiler), "/nologo", "/optimize+", "/r:System.Web.Extensions.dll", "/r:System.Windows.Forms.dll",
                     "/out:" + str(app / "WindowBounds.exe"), str(SRC / "WindowBounds.cs")], check=True)
     shutil.copy2(SRC / "使用说明.md", out / "使用说明.md")
     return version

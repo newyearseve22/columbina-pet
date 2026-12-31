@@ -10,7 +10,7 @@ final class Vision {
     static final String SAVE="INSERT OR REPLACE INTO plus_frames SELECT reply,?,? FROM plus_image_notes WHERE reply=?";
     // The subquery bounds image and text turns together. Only the current mode's questions can steer focus.
     static final String READ="SELECT e.id,e.kind,CASE WHEN e.kind=? THEN e.body ELSE '' END,f.slot,f.note FROM "+
-        "(SELECT id,kind,body FROM entries WHERE kind IN ('me','her','photo','screen','photoReply','screenReply','intimate_me','intimate_her') ORDER BY id DESC LIMIT 18) e "+
+        "(SELECT id,kind,body FROM entries WHERE kind IN ('me','her','photo','screen','photoReply','screenReply','intimate_me','intimate_her','intimate_photo','intimate_screen','intimate_photoReply','intimate_screenReply') ORDER BY id DESC LIMIT 18) e "+
         "LEFT JOIN plus_image_notes n ON n.source=e.id LEFT JOIN plus_frames f ON f.reply=n.reply "+
         "WHERE e.kind IN ('photo','screen',?) ORDER BY e.id DESC,f.slot";
     static final String EMPTY="细节未可靠记录，勿猜";
@@ -103,7 +103,7 @@ final class Vision {
         List<String> questions=new ArrayList<>();
         questions.add(input);
         long source=-1;
-        try(Cursor c=Moon.db.rawQuery(READ,new String[]{me,me})){
+        try(Cursor c=Moon.db.rawQuery(intimate?READ.replace("e.kind IN ('photo','screen',?)","e.kind IN ('photo','screen','intimate_photo','intimate_screen',?)"):READ,new String[]{me,me})){
             while(c.moveToNext()){
                 if(me.equals(c.getString(1))){
                     if(source==-1&&questions.size()<7&&!questions.get(0).equals(c.getString(2)))

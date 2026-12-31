@@ -18,7 +18,7 @@ if(location.href==='moon://app/share.html'){
   })
 }else if(location.href==='moon://app/index.html'){
   contextBridge.exposeInMainWorld('desktop',{
-    status:call('status'),config:call('config'),saveConfig:call('save-config'),disconnect:call('disconnect'),
+    summary:call('summary'),status:call('status'),config:call('config'),saveConfig:call('save-config'),disconnect:call('disconnect'),
     probe:call('probe'),stopProbe:call('stop-probe'),reply:call('reply'),stop:call('stop'),
     newSession:call('new-session'),petMode:call('pet-mode'),capture:call('capture'),
     awake:call('awake'),notice:call('notice'),exportText:call('export'),

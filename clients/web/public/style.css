@@ -124,3 +124,5 @@ dialog:has(.zoom){width:96vw}.preview.zoom{max-width:none;max-height:none}
 @keyframes moonGlide{to{background-position:200% 0}}
 @media(prefers-reduced-motion:reduce){.transfer:indeterminate{animation:none;background-position:center}}
 .testLink{color:var(--link);font-size:13px;margin-left:auto;white-space:nowrap;padding:4px 7px}.checkReport{line-height:1.9;font-size:14px;user-select:text;color:#dce8ff;background:#101625;border-radius:12px;padding:12px}
+
+.relationship-word{user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation}

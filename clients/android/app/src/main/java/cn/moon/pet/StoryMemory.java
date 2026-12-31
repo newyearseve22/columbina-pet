@@ -7,7 +7,6 @@ import java.util.*;
 import java.util.regex.Pattern;
 import org.json.*;
 
-// Only the trigger index is cached. Story text is read for selected IDs only.
 final class StoryMemory {
     private static final String INDEX="story/index.json";
     private static final Pattern ID=Pattern.compile("[A-Za-z][A-Za-z0-9_-]{0,31}");

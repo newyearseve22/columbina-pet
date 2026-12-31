@@ -39,15 +39,11 @@ public final class Persona implements Runnable {
     }
     public void run(){
         final String original;
-        try {original=bundled(host);} catch(IOException e){Moon.toast("无法读取内置角色卡");return;}
+        try {original=bundled(host);} catch(IOException e){Moon.toast("暂时无法读取默认配置");return;}
         final LinearLayout panel=new LinearLayout(host);
         panel.setOrientation(LinearLayout.VERTICAL);
         int pad=(int)(host.getResources().getDisplayMetrics().density*18);
         panel.setPadding(pad,0,pad,0);
-        TextView tip=new TextView(host);
-        tip.setText("默认使用客户端角色卡。保存后下次对话生效。全文会发给所选 AI，请勿填写隐私或密钥。称呼请在「称呼与关系」中调整。");
-        tip.setTextSize(13);
-        panel.addView(tip);
         final EditText field=new EditText(host);
         field.setTextSize(15);
         field.setGravity(Gravity.TOP|Gravity.START);
@@ -57,29 +53,30 @@ public final class Persona implements Runnable {
         field.setVerticalScrollBarEnabled(true);
         field.setSaveEnabled(false);
         field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-        field.setText(Moon.persona);
+        field.setText(Moon.get(KEY,""));
         field.setSelection(0);
         panel.addView(field,new LinearLayout.LayoutParams(-1,-2));
         File dir=host.getExternalFilesDir("config");
         if(dir!=null&&new File(dir,"persona.txt").isFile()){
             Button importOld=new Button(host);
-            importOld.setText("载入原外部角色卡 · 保存后生效");
+            importOld.setText("载入本机文件");
             importOld.setOnClickListener(v->{
                 try{field.setText(StoryMemory.characterCard());field.setSelection(0);}
-                catch(Exception e){Moon.toast("读取外部卡失败");}
+                catch(Exception e){Moon.toast("无法读取文件");}
             });
             panel.addView(importOld);
         }
-        AlertDialog d=new AlertDialog.Builder(host).setTitle("人设与角色卡").setView(panel)
+        AlertDialog d=new AlertDialog.Builder(host).setTitle("本机配置").setView(panel)
             .setNegativeButton("取消",null).setNeutralButton("恢复默认",null).setPositiveButton("保存",null).create();
         d.show();
         d.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(v->{
-            field.setText(original);field.setSelection(0);Moon.toast("已载入默认角色卡，点保存生效");
+            field.setText("");Moon.toast("保存后恢复默认");
         });
         d.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
             String s=field.getText().toString();
-            if(!valid(s)){field.setError("请填写有效角色卡，UTF-8 不超过 128 KB");return;}
-            save(s,original);d.dismiss();Moon.toast("人设已保存，下次对话生效");
+            if(s.trim().isEmpty())s=original;
+            if(!valid(s)){field.setError("请输入有效文本，UTF-8 不超过 128 KB");return;}
+            save(s,original);d.dismiss();Moon.toast("已保存，下次对话生效");
         });
     }
 }

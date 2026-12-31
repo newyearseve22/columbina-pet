@@ -3,6 +3,8 @@ const {app,BrowserWindow,Menu,Tray,ipcMain,protocol,net,screen,dialog,safeStorag
   nativeImage,powerMonitor,globalShortcut,clipboard} = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
+const {spawn} = require('node:child_process')
+const {createInterface} = require('node:readline')
 const {pathToFileURL} = require('node:url')
 const {lines,pick} = require('./conversation')
 const model = require('./model')
@@ -62,6 +64,43 @@ function cleanConfig(){
   return {...fields,hasKey:!!key}
 }
 let fullBounds=null
+let fullscreen=false,restoreTimer
+function showPet(){
+  if(quitting||locked||capturing||!prefs.visible||pet.isDestroyed())return
+  if(drag){
+    drag.restore=true
+    return
+  }
+  if(pet.isMinimized())pet.restore()
+  const {x,y}=pet.getBounds()
+  const safe=position(x,y)
+  if(safe.x!==x||safe.y!==y){
+    move(safe.x,safe.y)
+    savePet()
+  }
+  pet.showInactive()
+  pet.setAlwaysOnTop(true,'screen-saver')
+  pet.moveTop()
+}
+function restoreAfterSwitch(){
+  clearTimeout(restoreTimer)
+  restoreTimer=setTimeout(showPet,180)
+}
+function watchFullscreen(){
+  const watcher=spawn(path.join(__dirname,'WindowBounds.exe'),['--watch-fullscreen',String(process.pid)],
+    {windowsHide:true,stdio:['pipe','pipe','ignore']})
+  const events=createInterface({input:watcher.stdout})
+  events.on('line',line=>{
+    if(line!=='fullscreen'&&line!=='returned')return
+    fullscreen=line==='fullscreen'
+    restoreAfterSwitch()
+  })
+  watcher.on('error',error=>console.warn('全屏窗口通知不可用',error.message))
+  app.once('will-quit',()=>{
+    clearTimeout(restoreTimer)
+    watcher.stdin.end()
+  })
+}
 function showChat(){
   if(fullBounds){
     chat.setMinimumSize(620,500)
@@ -76,7 +115,7 @@ function showChat(){
   chat.focus()
   chat.webContents.send('focus-input')
 }
-function quickChat(){
+function quickChat(activate=true){
   if(!fullBounds)fullBounds=chat.getBounds()
   const p=pet.getBounds(),area=screen.getDisplayMatching(p).workArea
   const width=Math.min(430,area.width),height=Math.min(400,area.height)
@@ -84,17 +123,26 @@ function quickChat(){
   const x=Math.max(area.x,Math.min(beside,area.x+area.width-width))
   const y=Math.max(area.y,Math.min(p.y+p.height-height,area.y+area.height-height))
   chat.setMinimumSize(320,260)
+  if(!activate)chat.setFocusable(false)
   if(chat.isMinimized())chat.restore()
   chat.setBounds({x,y,width,height})
-  chat.setAlwaysOnTop(true)
   chat.webContents.send('window-mode',true)
-  chat.show();chat.focus();chat.webContents.send('focus-input')
+  if(activate){
+    chat.setAlwaysOnTop(true)
+    chat.show();chat.focus();chat.webContents.send('focus-input')
+  }else{
+    showPet()
+    chat.showInactive()
+    chat.setAlwaysOnTop(true,'screen-saver')
+    chat.moveTop()
+    chat.setFocusable(true)
+  }
 }
 function petMode(){
   prefs.visible=true
   savePet()
   chat.hide()
-  pet.showInactive()
+  showPet()
 }
 function position(x,y,size=prefs.size){
   const display = Number.isFinite(x)&&Number.isFinite(y) ?
@@ -111,7 +159,7 @@ function move(x,y,size=prefs.size){
 }
 function togglePet(){
   prefs.visible=!prefs.visible
-  if(prefs.visible) pet.showInactive()
+  if(prefs.visible)showPet()
   else pet.hide()
   savePet()
 }
@@ -122,6 +170,12 @@ function menu(){
     {label:'换个动作',click:()=>pet.webContents.send('touch')},
     {type:'separator'},
     {label:prefs.visible?'隐藏桌宠':'显示桌宠',click:togglePet},
+    {label:'找回桌宠',click:()=>{
+      const area=screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea
+      prefs.visible=true
+      move(area.x+area.width-prefs.size-30,area.y+area.height-prefs.size-82)
+      savePet();showPet()
+    }},
     {label:'桌宠大小',submenu:[160,220,300].map((s,i)=>({label:['小','中','大'][i],type:'radio',checked:prefs.size===s,
       click:()=>{move(prefs.x,prefs.y,s);savePet()}}))},
     {label:'在桌面走动',type:'checkbox',checked:prefs.walk,click:item=>{prefs.walk=item.checked;savePet()}},
@@ -140,23 +194,27 @@ function secureWindow(options){
   return w
 }
 function createWindows(){
-  chat = secureWindow({width:1080,height:740,minWidth:620,minHeight:500,title:'哥伦比娅 · 月下私语',
+  chat = secureWindow({width:1080,height:740,minWidth:620,minHeight:500,title:'哥伦比娅 Plus · 月下私语',
     icon:path.join(pub,'assets/moon.png'),backgroundColor:'#101522',show:false})
   if(![160,220,300].includes(prefs.size)) prefs.size=220
   pet = secureWindow({...position(prefs.x,prefs.y),transparent:true,frame:false,hasShadow:false,
-    resizable:false,skipTaskbar:true,alwaysOnTop:true,show:false,fullscreenable:false})
-  chat.on('close',e=>{if(!quitting){e.preventDefault();chat.hide();if(prefs.visible)pet.showInactive()}})
-  chat.on('minimize',()=>{if(prefs.visible)pet.showInactive()})
-  pet.once('ready-to-show',()=>{if(prefs.visible)pet.showInactive()})
+    resizable:false,focusable:false,skipTaskbar:true,alwaysOnTop:true,show:false,fullscreenable:false})
+  chat.on('close',e=>{if(!quitting){e.preventDefault();chat.hide();showPet()}})
+  chat.on('minimize',showPet)
+  pet.once('ready-to-show',showPet)
+  pet.on('hide',()=>{
+    drag=null
+    if(!capturing&&prefs.visible&&!quitting)restoreAfterSwitch()
+  })
+  pet.on('minimize',restoreAfterSwitch)
   chat.loadURL(origin+'index.html')
   pet.loadURL(origin+'pet.html')
   tray=new Tray(nativeImage.createFromPath(path.join(pub,'assets/moon.png')).resize({width:32,height:32}))
   tray.setToolTip('哥伦比娅 · 双击来找我聊天，右键打开菜单')
   tray.on('double-click',showChat)
   tray.on('right-click',()=>tray.popUpContextMenu(menu()))
-  const adjust=()=>{const b=pet.getBounds();move(b.x,b.y);savePet()}
-  screen.on('display-removed',adjust)
-  screen.on('display-metrics-changed',adjust)
+  screen.on('display-removed',restoreAfterSwitch)
+  screen.on('display-metrics-changed',restoreAfterSwitch)
   let direction=1,steps=0
   setInterval(()=>{
     if(!prefs.walk||drag||locked||!pet.isVisible()||capturing) return
@@ -199,10 +257,10 @@ async function capture(){
   }catch{
     if(hadChat)showPreview()
     return {error:'无法获取当前屏幕，请确认显示器可用后再试'}
-  }finally{if(prefs.visible)pet.showInactive();capturing=false}
+  }finally{capturing=false;showPet()}
 }
 function handlers(){
-  bind('status','chat',()=>({configured:!!cfg.key,version,profile:'desktop-local',blocked:false,
+  bind('status','chat',()=>({configured:!!cfg.key,version,profile:'plus-local',blocked:false,
     welcome:pick(lines.welcome),touch:lines.touch,reminders:lines.reminders}))
   bind('config','chat',()=>({current:cleanConfig(),providers}))
   bind('save-config','chat',input=>{
@@ -232,6 +290,12 @@ function handlers(){
       return {error:error.error,detail:error.detail.replace(/请联系站长|联系站长/g,'请').replace('本次拒绝不会触发本站封禁。','')}
     }finally{active=null}
   })
+  bind('summary','chat',async ({rows,intimate})=>{
+    if(!cfg.key||!Array.isArray(rows)||!rows.length||rows.length>30)return ''
+    try{
+      return await model.summarize(cfg,rows,intimate===true,AbortSignal.timeout(65000))
+    }catch{return ''}
+  })
   bind('stop','chat',()=>active?.abort())
   bind('pet-mode','chat',petMode)
   bind('capture','chat',capture)
@@ -258,20 +322,25 @@ function handlers(){
     if(!result.canceled)await fs.promises.writeFile(result.filePath,(memory?'':'\uFEFF')+text,'utf8')
     return !result.canceled
   })
-  bind('pet-chat','pet',quickChat)
+  bind('pet-chat','pet',()=>quickChat(!fullscreen))
   bind('full-chat','chat',showChat)
   bind('pet-menu','pet',()=>menu().popup({window:pet}))
   bind('pet-touch','pet',()=>pick(lines.touch[0]))
-  bind('drag-start','pet',()=>{
-    const p=screen.getCursorScreenPoint(),b=pet.getBounds()
-    drag={dx:p.x-b.x,dy:p.y-b.y}
+  bind('drag-start','pet',(x,y)=>{
+    if(!Number.isFinite(x)||!Number.isFinite(y))return
+    const b=pet.getBounds()
+    drag={dx:x-b.x,dy:y-b.y}
   })
-  bind('drag-move','pet',()=>{
-    if(!drag)return
-    const p=screen.getCursorScreenPoint()
-    move(p.x-drag.dx,p.y-drag.dy)
+  bind('drag-move','pet',(x,y)=>{
+    if(!drag||!Number.isFinite(x)||!Number.isFinite(y))return
+    move(x-drag.dx,y-drag.dy)
   })
-  bind('drag-end','pet',()=>{drag=null;savePet()})
+  bind('drag-end','pet',()=>{
+    const restore=drag?.restore
+    drag=null
+    savePet()
+    if(restore)showPet()
+  })
 }
 async function start(){
   readSettings()
@@ -285,15 +354,18 @@ async function start(){
     return new Response(response.body,{headers})
   })
   powerMonitor.on('lock-screen',()=>locked=true)
-  powerMonitor.on('unlock-screen',()=>locked=false)
+  powerMonitor.on('unlock-screen',()=>{locked=false;restoreAfterSwitch()})
+  powerMonitor.on('resume',restoreAfterSwitch)
   handlers()
   createWindows()
+  watchFullscreen()
   if(!shortcuts.includes(prefs.shortcut))prefs.shortcut=shortcuts[0]
   shortcutActive=registerCapture(prefs.shortcut)
   app.once('will-quit',()=>globalShortcut.unregisterAll())
 }
-app.setName('哥伦比娅桌宠')
-app.setAppUserModelId('cn.moon.pet.columbina.desktop')
+app.setName('哥伦比娅 Plus')
+app.setPath('userData',path.join(app.getPath('appData'),'ColumbinaPlus'))
+app.setAppUserModelId('cn.moon.pet.columbina.plus.desktop')
 if(!app.requestSingleInstanceLock())app.quit()
 else {
   app.on('second-instance',showChat)

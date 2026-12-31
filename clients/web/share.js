@@ -59,7 +59,7 @@ function gateway(port,access){
       return deny()
     }
     if(!(post&&req.url==='/api/chat'||get&&(
-       /^\/(?:index\.html|(?:app\.js|style\.css|vault\.js|memory\.js)(?:\?v=[\d.]+)?|api\/status)?$/.test(req.url)||
+       /^\/(?:index\.html|(?:app\.js|style\.css|vault\.js|memory\.js|relationship\.js)(?:\?v=[\d.]+)?|api\/status)?$/.test(req.url)||
        /^\/assets\/(?:anim\/|faces\/)?[^/\\?#]+\.(webp|png|json)$/.test(req.url))))return deny(404)
     const headers={host,'sec-fetch-site':'same-origin'}
     if(post){

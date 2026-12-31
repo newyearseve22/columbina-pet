@@ -36,8 +36,11 @@ final class Review {
     static void prune(){if(last!=null&&!valid())clear();}
     static boolean valid(){
         if(last==null||!enabled()||android.os.SystemClock.elapsedRealtime()>=deadline)return false;
-        try(android.database.Cursor c=db.rawQuery("SELECT kind FROM (SELECT id,kind FROM entries WHERE kind IN ('me','her','intimate_me','intimate_her','screen','photo','screenReply','photoReply') ORDER BY id DESC LIMIT 18) WHERE id<=? ORDER BY id DESC LIMIT 2",new String[]{""+reply})){
-            return c.moveToFirst() && c.getString(0).endsWith("Reply") && c.moveToNext() && (c.getString(0).equals("screen")||c.getString(0).equals("photo"));
+        try(android.database.Cursor c=db.rawQuery("SELECT kind FROM (SELECT id,kind FROM entries WHERE kind IN ('me','her','intimate_me','intimate_her','intimate_photo','intimate_screen','intimate_photoReply','intimate_screenReply','screen','photo','screenReply','photoReply') ORDER BY id DESC LIMIT 18) WHERE id<=? ORDER BY id DESC LIMIT 2",new String[]{""+reply})){
+            if(!c.moveToFirst())return false;
+            String type=c.getString(0);
+            if(type.startsWith("intimate_")&&!Intimacy.enabled())return false;
+            return type.endsWith("Reply")&&c.moveToNext()&&type.equals(c.getString(0)+"Reply");
         }
     }
     static void show(Main a){

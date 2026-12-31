@@ -68,6 +68,9 @@ public class Moon extends Application {
         db=openOrCreateDatabase("moon.db",MODE_PRIVATE,null);
         db.execSQL("create table if not exists entries(id integer primary key autoincrement,kind text,body text,stamp integer,pin integer,face integer)");
         try(Cursor result=db.rawQuery("PRAGMA secure_delete=ON",null)){result.moveToFirst();}
+        db.execSQL(FactStore.CREATE);
+        if(!prefs.contains(FactStore.PRIVATE.learnKey))
+            put(FactStore.PRIVATE.learnKey,get("learn","1"));
         ChatTone.init();
         Diagnostics.init();
         if(!flag("welcome")){
@@ -83,17 +86,24 @@ public class Moon extends Application {
         values.put("kind",kind);values.put("body",body);values.put("stamp",System.currentTimeMillis());
         values.put("pin",0);values.put("face",face);
         long added=db.insertOrThrow("entries",null,values);
+        if(kind.endsWith("screenReply")||kind.endsWith("photoReply"))put("lastReply",""+System.currentTimeMillis());
         if(!kind.equals("fact"))ui.post(Review::prune);
         return added;
     }
-    static void remember(String s){
-        s=clip(s.trim(),400); if(s.isEmpty()||s.equals("无")||s.equals("null"))return;
-        db.execSQL("insert into entries(kind,body,stamp,pin,face) select 'fact',?,?,0,-1 where not exists(select 1 from entries where kind='fact' and body=?)",new Object[]{s,System.currentTimeMillis(),s});
+    static void remember(FactStore store,String s){
+        if(!store.mayWrite()||!FactStore.safe(s))return;
+        s=MemoryRules.clean(clip(s.trim(),400));
+        if(s.isEmpty())return;
+        try(android.database.sqlite.SQLiteStatement st=db.compileStatement(store.autoInsert)){
+            st.bindString(1,s);st.bindLong(2,System.currentTimeMillis());st.bindString(3,s);
+            if(st.executeInsert()!=-1)toast(store==FactStore.PRIVATE?"已保存到亲密长期记忆":"已保存到普通长期记忆");
+        }catch(android.database.SQLException failed){toast("记忆未写入，可长按消息重试");}
     }
-    static String recall(String q){
+    static String recall(String q,FactStore store){
+        if(!store.visible())return "";
         boolean blank=stripWhitespace(q).isEmpty();
         ArrayList<String> list=new ArrayList<>();Map<String,Integer> scores=new HashMap<>();
-        try(Cursor c=db.rawQuery("select body,pin from entries where kind='fact' order by pin desc,id desc",null)){
+        try(Cursor c=db.rawQuery(store.recall,null)){
             while(c.moveToNext()){
                 String fact=c.getString(0);int score=c.getInt(1)*10000;
                 for(int i=1;i<q.length();i++){
@@ -152,6 +162,7 @@ public class Moon extends Application {
     }
     static void say(String s,int face,boolean proactive,Diagnostics trace){
         finishReply();
+        if(!proactive)put("lastReply",""+System.currentTimeMillis());
         long entry=add(Intimacy.kind("her",Intimacy.active(false,proactive)),s,face);
         trace.finish(entry);
         String[] lines=Voice.parts(s);

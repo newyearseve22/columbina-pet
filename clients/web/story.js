@@ -1,5 +1,4 @@
 'use strict'
-// Port of Android 1.15 StoryMemory. Cache the ranking index, never the story bodies.
 const fs=require('node:fs')
 const path=require('node:path')
 const labels=new Map(Object.entries({
@@ -14,7 +13,7 @@ const single=/(?:^|[和与是叫、,。?!「『《])[空荧](?:$|[的与和在�
 const norm=s=>s.normalize('NFKC').toLowerCase()
 const compact=s=>norm(s).replace(/\s+/gu,'')
 const has=(s,list)=>list.some(word=>s.includes(word))
-function ensure(ok){if(!ok)throw Error('剧情配置无效')}
+function ensure(ok){if(!ok)throw Error('本机配置无效')}
 function word(s){const v=compact(s);ensure(v);return v}
 const terms=obj=>new Map(Object.entries(obj).map(([k,v])=>[word(k),v]))
 
@@ -168,7 +167,7 @@ function library(defaults=path.join(__dirname,'data'),custom=path.join(__dirname
     return fallback
   }
   const persona=resolve(root=>read(root,'persona.txt',128*1024), require('./profile').load().persona)
-  if(!persona)throw Error('缺少可用角色卡')
+  if(!persona)throw Error('缺少可用配置')
   const lib=resolve(readIndex)
   const select=input=>lib?.select(input)||[]
   function recall(input){

@@ -62,7 +62,8 @@ function image(s){
   return false
 }
 function valid(d){
-  return d&&Object.keys(d).every(k=>['text','history','images','relation','facts','learn','auto','weather'].includes(k))&&
+  return d&&Object.keys(d).every(k=>['text','history','images','relation','facts','learn','auto','weather','intimate'].includes(k))&&
+    (d.intimate===undefined||d.intimate===false||(d.intimate===true&&d.auto===false&&d.learn===false&&d.images?.length===0&&d.facts?.length===0))&&
     str(d.text,4000)&&str(d.relation,200)&&str(d.weather,70)&&typeof d.learn==='boolean'&&typeof d.auto==='boolean'&&
     Array.isArray(d.history)&&d.history.length<=18&&d.history.every(m=>Array.isArray(m)&&m.length===2&&['me','her'].includes(m[0])&&str(m[1],1500))&&
     Array.isArray(d.facts)&&d.facts.length<=6&&d.facts.every(s=>str(s,400))&&d.facts.join('').length<=1800&&

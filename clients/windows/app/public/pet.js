@@ -17,28 +17,32 @@ function say(text){
 }
 async function touch(){motion(pick(actions));say(await pet.touch())}
 doll.onpointerdown=e=>{
-  if(e.button!==0)return
-  start={x:e.screenX,y:e.screenY}
+  if(start||!e.isPrimary||e.button!==0)return
+  start={id:e.pointerId,x:e.screenX,y:e.screenY}
   dragged=false
   doll.setPointerCapture(e.pointerId)
-  pet.start()
+  pet.start(e.screenX,e.screenY)
 }
-doll.onpointermove=e=>{
-  if(!start)return
+function track(e){
+  if(start?.id!==e.pointerId)return
   if(!dragged){
     if(Math.hypot(e.screenX-start.x,e.screenY-start.y)<5)return
     dragged=true;clearTimeout(clickTimer);motion('被拎起悬空',60000)
   }
-  pet.move()
+  pet.move(e.screenX,e.screenY)
 }
-doll.onlostpointercapture=()=>{
-  if(!start)return
+doll.onpointermove=track
+function finish(e){
+  if(start?.id!==e.pointerId)return
+  if(e.type==='pointerup')track(e)
+  else dragged=true
   start=null
   pet.end()
   if(dragged)motion('原地蹲下')
 }
+doll.onpointerup=doll.onpointercancel=doll.onlostpointercapture=finish
 doll.onclick=e=>{
-  if(dragged)return
+  if(dragged&&e.detail)return
   clearTimeout(clickTimer)
   if(e.detail>1)touch()
   else clickTimer=setTimeout(()=>pet.chat(),340)

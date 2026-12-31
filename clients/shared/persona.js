@@ -6,12 +6,12 @@ const sealed = path.join(__dirname, 'persona.enc')
 
 function cryptKey() {
   const value = process.env.COLUMBINA_PROFILE_KEY || ''
-  if (!/^[a-f0-9]{64}$/i.test(value)) throw Error('需要单独保管的 32 字节人设密钥（64 位十六进制）')
+  if (!/^[a-f0-9]{64}$/i.test(value)) throw Error('需要单独保管的 32 字节解密密钥（64 位十六进制）')
   return Buffer.from(value, 'hex')
 }
 function decode() {
   const bytes = fs.readFileSync(sealed)
-  if (!bytes.subarray(0, header.length).equals(header)) throw Error('人设包格式错误')
+  if (!bytes.subarray(0, header.length).equals(header)) throw Error('资源包格式错误')
   const ivEnd = header.length + 12
   const cipher = createDecipheriv('aes-256-gcm', cryptKey(), bytes.subarray(header.length, ivEnd))
   cipher.setAAD(header)
@@ -32,7 +32,7 @@ if (require.main === module) {
     const plain = fs.readFileSync(file)
     const profile = JSON.parse(plain)
     const keys = ['persona','style','identity','choices','lines']
-    if (Object.keys(profile).length !== keys.length || !keys.every(key=>Object.hasOwn(profile,key))) throw Error('人设文件字段无效')
+    if (Object.keys(profile).length !== keys.length || !keys.every(key=>Object.hasOwn(profile,key))) throw Error('配置文件字段无效')
     const iv = randomBytes(12)
     const cipher = createCipheriv('aes-256-gcm', cryptKey(), iv)
     cipher.setAAD(header)

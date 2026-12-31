@@ -86,7 +86,7 @@ final class ApiErrors {
     // Gateways can echo all or part of the input prompt inside a plain-text error.
     static String displayDetail(String detail){
         int end=detail.length();
-        for(String marker:new String[]{"[角色卡已隐藏]",Profile.data.optString("style").trim(),"以下是哥伦比娅与当前话题相关的剧情回忆"}){
+        for(String marker:new String[]{"[配置已隐藏]","[角色卡已隐藏]",Profile.data.optString("style").trim(),"以下是哥伦比娅与当前话题相关的剧情回忆"}){
             if(marker.isEmpty())continue;
             int at=detail.indexOf(marker);
             if(at>=0)end=Math.min(end,at);
