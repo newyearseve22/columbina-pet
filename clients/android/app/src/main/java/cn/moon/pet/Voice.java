@@ -9,6 +9,14 @@ import java.util.regex.*;
 import org.json.*;
 
 final class Voice {
+    private static String imageFacts(String query){
+        ImageFacts shortlist=new ImageFacts(query);
+        try(Cursor c=db.rawQuery("SELECT body,pin FROM entries WHERE kind='fact' ORDER BY pin DESC,id DESC",null)){
+            while(c.moveToNext())shortlist.offer(c.getString(0),c.getInt(1)!=0);
+        }
+        return shortlist.result();
+    }
+
     static String previous(String kind,int offset){
         try(Cursor c=db.rawQuery("select body from entries where kind=? order by id desc limit 1 offset "+offset,new String[]{kind})){
             return c.moveToFirst()?c.getString(0):"";
@@ -30,6 +38,11 @@ final class Voice {
             .append("\n停顿和语气跟着心情走，不用固定句式。");
         // Match only the user's current words, before adding history, saved facts or default image prompts.
         String queryText=picture&&photos==0?Capture.userNote(input):input;
+        if(picture&&!auto&&!ChatTone.EXACT.matcher(queryText).find()){
+            String candidates=imageFacts(queryText);
+            if(!candidates.isEmpty())sys.append("\n").append(ImageFacts.GUIDE)
+                .append("\n候选资料：").append(JSONObject.quote(candidates)).append("\n");
+        }
         String story=auto?"":StoryMemory.recall(queryText);
         if(trace!=null)trace.storyUsed=!story.isEmpty();
         if(!story.isEmpty())sys.append(story).append("\n优先回答眼前的问题，不向对方展示剧情资料原文。");

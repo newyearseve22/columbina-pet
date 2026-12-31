@@ -1,3 +1,4 @@
+import {imageFacts} from './image-facts.js'
 import {pickMemory, downloadMemory, mergeMemory} from './memory.js'
 import {openVault} from './vault.js'
 import {openModelSettings} from './models-ui.js'
@@ -459,7 +460,7 @@ async function send(auto=false,face=-1){
   if(picture&&!status.configured)return hint('图片给你留着呢。在设置里接上能看图的 AI，我们就能一起看了。')
   const history=state.history.filter(m=>!m.skip&&m.kind!=='error').slice(-17).map(m=>[m.kind,m.text.slice(0,1500)])
   const prior=history.slice().reverse().find(m=>m[0]==='me')?.[1]||''
-  const facts=picture?[]:recall(auto?'':text+(text.length<12?' '+prior.slice(0,80):''))
+  const facts=picture?imageFacts(text,state.memory):recall(auto?'':text+(text.length<12?' '+prior.slice(0,80):''))
   const start=Date.now()
   const relation=state.relation||'自然相处'
   const batch=picture?photos.slice():[]
@@ -503,7 +504,7 @@ async function send(auto=false,face=-1){
     if(state.learn&&done.memory&&!state.memory.some(m=>m.text===done.memory)){
       state.memory.push({text:done.memory,pin:false});hint('这件事，我记下了。')
     }
-    const debug=state.debug?{称呼:relation,相关记忆:facts,历史条数:body.history.length,图片数:images.length,耗时毫秒:Date.now()-start}:undefined
+    const debug=state.debug?{称呼:relation,相关记忆:picture?[]:facts,历史条数:body.history.length,图片数:images.length,耗时毫秒:Date.now()-start}:undefined
     state.history.push(message(done.reply,'her',{face:faces.indexOf(done.face),skip:picture,debug}))
     desktop.notice(done.reply,!auto)
     if(picture){

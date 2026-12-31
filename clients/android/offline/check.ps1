@@ -10,7 +10,7 @@ $cp="$dir/tests$([IO.Path]::PathSeparator)$JsonJar$([IO.Path]::PathSeparator)$An
 function run($exe,[string[]]$params){ & $exe @params; if($LASTEXITCODE){throw "$exe failed: $LASTEXITCODE"} }
 $prod=@('Plus','ChatTone','SearchSettings','NativeSearch','ApiFormat','Vision')
 $tests=@('NativeCheck','ToneCheck','Check','VisionCheck')
-if(Test-Path "$j/Intimacy.java"){$prod+='Intimacy';$tests+='IntimacyCheck'}
+if(Test-Path "$j/Intimacy.java"){$prod+='ImageFacts';$tests+='ImageFactsCheck';$prod+='Intimacy';$tests+='IntimacyCheck'}
 if(Test-Path "$j/Scene.java"){$prod+='Scene';$tests+='SceneCheck'}
 'package cn.moon.pet; final class BuildConfig {static final String VERSION_NAME="offline";}' | Set-Content "$dir/BuildConfig.java"
 $files=@("$dir/BuildConfig.java")+@($prod|ForEach-Object{"$j/$_.java"})+@($tests|ForEach-Object{"offline/$_.java"})+@('offline/Moon.java')
